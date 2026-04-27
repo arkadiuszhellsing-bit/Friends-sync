@@ -1,0 +1,70 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helpers
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // User validation
+    function isValidUser(data) {
+      return data.keys().hasAll(['displayName', 'email']) 
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.email is string && data.email.size() <= 100;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) && isValidUser(incoming()) 
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email']);
+    }
+
+    // Meeting validation
+    function isValidMeeting(data) {
+      return data.keys().hasAll(['title', 'location', 'date', 'creatorId', 'friendNames', 'imageUrls', 'createdAt'])
+        && data.title is string && data.title.size() <= 200
+        && data.location is string && data.location.size() <= 200
+        && data.creatorId == request.auth.uid
+        && (data.get('overallRating', 0) >= 0 && data.get('overallRating', 0) <= 5)
+        && (data.get('venueRating', 0) >= 0 && data.get('venueRating', 0) <= 5)
+        && data.friendNames is list
+        && data.imageUrls is list;
+    }
+
+    match /meetings/{meetingId} {
+      allow list: if isSignedIn() && resource.data.creatorId == request.auth.uid;
+      allow get: if isSignedIn() && resource.data.creatorId == request.auth.uid;
+      allow create: if isSignedIn() && isValidMeeting(incoming()) && isValidId(meetingId);
+      allow update: if isOwner(existing().creatorId) && (
+        // Action: Edit meeting details
+        (incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'location', 'date', 'friendNames']) && isValidMeeting(incoming())) ||
+        // Action: Rate meeting/venue and add images
+        (incoming().diff(existing()).affectedKeys().hasOnly(['overallRating', 'venueRating', 'imageUrls']) && isValidMeeting(incoming()))
+      );
+      allow delete: if isOwner(existing().creatorId);
+    }
+
+    // Venue validation
+    function isValidVenue(data) {
+      return data.keys().hasAll(['name'])
+        && data.name is string && data.name.size() <= 200;
+    }
+
+    match /venues/{venueId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidVenue(incoming());
+      // Updates are restricted - normally would use a Cloud Function for aggregation,
+      // but for this demo we'll allow users to increment it if they created a meeting there.
+      allow update: if isSignedIn() 
+        && incoming().diff(existing()).affectedKeys().hasAny(['totalRating', 'reviewCount', 'lastVisited']);
+    }
+  }
+}

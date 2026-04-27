@@ -1,0 +1,8 @@
+{
+  "name": "FriendSync",
+  "description": "A social companion app to organize meetings, rate venues, and preserve memories in a visual gallery.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": []
+}

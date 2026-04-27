@@ -1,0 +1,59 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoURL": { "type": "string" }
+      },
+      "required": ["displayName", "email"]
+    },
+    "Meeting": {
+      "title": "Meeting",
+      "description": "A scheduled or past meeting with friends",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "location": { "type": "string" },
+        "date": { "type": "string", "format": "date-time" },
+        "description": { "type": "string" },
+        "overallRating": { "type": "number" },
+        "venueRating": { "type": "number" },
+        "imageUrls": { "type": "array", "items": { "type": "string" } },
+        "creatorId": { "type": "string" },
+        "friendNames": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "location", "date", "creatorId"]
+    },
+    "Venue": {
+      "title": "Venue",
+      "description": "Aggregated data for a specific place",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "totalRating": { "type": "number" },
+        "reviewCount": { "type": "number" },
+        "lastVisited": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/meetings/{meetingId}": {
+      "schema": "Meeting",
+      "description": "Meetings and outings"
+    },
+    "/venues/{venueId}": {
+      "schema": "Venue",
+      "description": "Aggregated venue ratings"
+    }
+  }
+}
